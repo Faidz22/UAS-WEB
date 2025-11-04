@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Registrasi Admin Gudang</title>
+</head>
+<body>
+    <h2>Registrasi Akun Baru</h2>
+    <form id="registerForm">
+        <label>Email (Username):</label><br>
+        <input type="email" id="email" required><br><br>
+        
+        <label>Password:</label><br>
+        <input type="password" id="password" required><br><br>
+        
+        <button type="submit">Daftar</button>
+    </form>
+    <p id="message"></p>
+
+    <script>
+        document.getElementById('registerForm').addEventListener('submit', async function(e) {
+            e.preventDefault(); // Mencegah form refresh halaman
+            
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = ''; // Kosongkan pesan
+
+            try {
+                // KIRIM data ke API Backend kita
+                // <-- PERBAIKAN 3: Gunakan URL lengkap ke port 3000
+                const response = await fetch('http://localhost:3000/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email, password: password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) { // Jika sukses (status 200-299)
+                    messageEl.style.color = 'green';
+                    messageEl.textContent = data.message;
+                } else { // Jika gagal (status 400, 500)
+                    messageEl.style.color = 'red';
+                    messageEl.textContent = data.message;
+                }
+            } catch (error) {
+                // Error "Terjadi kesalahan jaringan" akan muncul jika:
+                // 1. Server backend (node server.js) Anda mati.
+                // 2. Error CORS (yang sudah kita perbaiki).
+                console.error('Error:', error); // Tampilkan error di konsol (F12)
+                messageEl.style.color = 'red';
+                messageEl.textContent = 'Terjadi kesalahan jaringan. (Pastikan server backend sudah jalan)';
+            }
+        });
+    </script>
+</body>
+</html>

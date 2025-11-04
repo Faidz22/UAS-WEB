@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Login Admin Gudang</title>
+</head>
+<body>
+    <h2>Login Admin Gudang</h2>
+    <form id="loginForm">
+        <label>Email (Username):</label><br>
+        <input type="email" id="email" required><br><br>
+        
+        <label>Password:</label><br>
+        <input type="password" id="password" required><br><br>
+        
+        <button type="submit">Login</button>
+    </form>
+    <p id="message"></p>
+    
+    <a href="lupa-password.html">Lupa Password?</a>
+
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const messageEl = document.getElementById('message');
+
+            try {
+                const response = await fetch('http://localhost:3000/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email, password: password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    messageEl.style.color = 'green';
+                    messageEl.textContent = data.message;
+                    
+                    localStorage.setItem('token', data.token);
+                    
+                    window.location.href = 'dashboard.html'; 
+                } else {
+                    messageEl.style.color = 'red';
+                    messageEl.textContent = data.message;
+                }
+            } catch (error) {
+                messageEl.style.color = 'red';
+                messageEl.textContent = 'Terjadi kesalahan jaringan.';
+            }
+        });
+    </script>
+</body>
+</html>

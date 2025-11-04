@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard Admin Gudang</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+        form { background: #f4f4f4; padding: 15px; border-radius: 5px; margin-top: 10px; }
+        input[type="text"], input[type="number"], input[type="password"], textarea { width: 95%; padding: 8px; margin-bottom: 10px; }
+        button { padding: 8px 12px; cursor: pointer; }
+        .btn-edit { background-color: #ffc107; }
+        .btn-delete { background-color: #dc3545; color: white; }
+    </style>
+</head>
+<body>
+    <h2>Dashboard Admin Gudang</h2>
+    <h3 id="welcomeMessage"></h3>
+    <button id="logoutButton">Logout</button>
+
+    <hr>
+    <h3>Manajemen Produk (CRUD)</h3>
+    <form id="productForm">
+        <input type="hidden" id="productId">
+        <label>Nama Produk:</label>
+        <input type="text" id="nama_produk" required>
+        <label>Deskripsi:</label>
+        <textarea id="deskripsi" rows="3"></textarea>
+        <label>Stok:</label>
+        <input type="number" id="stok" required>
+        <label>Harga:</label>
+        <input type="number" id="harga" required>
+        <button type="submit" id="saveButton">Simpan Produk</button>
+        <button type="button" id="clearButton">Batal Edit</button>
+    </form>
+    <p id="productMessage"></p>
+
+    <h3>Daftar Produk</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Nama Produk</th>
+                <th>Stok</th>
+                <th>Harga</th>
+                <th>Deskripsi</th>
+                <th>Aksi</th>
+            </tr>
+        </thead>
+        <tbody id="productTableBody">
+            </tbody>
+    </table>
+
+    <hr>
+    <h3>Profil Saya / Ubah Password</h3>
+    
+    <form id="changePasswordForm">
+        <label>Password Lama:</label>
+        <input type="password" id="passwordLama" required>
+        <label>Password Baru:</label>
+        <input type="password" id="passwordBaru" required>
+        <button type="submit">Ubah Password</button>
+    </form>
+    <p id="passwordMessage"></p>
+    <script>
+        // Ambil token (tiket) dari localStorage
+        const token = localStorage.getItem('token');
+        
+        // Cek "Tiket" saat halaman dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+            const welcomeEl = document.getElementById('welcomeMessage');
+
+            if (!token) {
+                alert('Anda harus login terlebih dahulu.');
+                window.location.href = 'login.html';
+                return;
+            }
+
+            fetchProfile(welcomeEl);
+            loadProducts();
+        });
+
+        // ===================================
+        // FUNGSI UNTUK PROFIL & LOGOUT
+        // ===================================
+        async function fetchProfile(welcomeEl) {
+            // (Fungsi ini sama seperti sebelumnya)
+            try {
+                const response = await fetch('http://localhost:3000/api/profile/me', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    welcomeEl.textContent = `Selamat datang, ${data.email || 'Admin'}`;
+                } else {
+                    alert('Sesi Anda telah habis. Silakan login kembali.');
+                    localStorage.removeItem('token');
+                    window.location.href = 'login.html';
+                }
+            } catch (error) {
+                console.error('Error fetching profile:', error);
+            }
+        }
+        
+        document.getElementById('logoutButton').addEventListener('click', () => {
+            localStorage.removeItem('token');
+            alert('Anda telah logout.');
+            window.location.href = 'login.html';
+        });
+
+        // ===================================
+        // FUNGSI UNTUK CRUD PRODUK
+        // (Semua fungsi di bawah ini sama seperti sebelumnya)
+        // ===================================
+        const productForm = document.getElementById('productForm');
+        const productMessage = document.getElementById('productMessage');
+        const productIdField = document.getElementById('productId');
+        const saveButton = document.getElementById('saveButton');
+        
+        async function loadProducts() {
+            try {
+                const response = await fetch('http://localhost:3000/api/products', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const products = await response.json();
+                const tableBody = document.getElementById('productTableBody');
+                tableBody.innerHTML = '';
+                products.forEach(product => {
+                    const row = `<tr data-id="${product.id}">
+                            <td>${product.nama_produk}</td>
+                            <td>${product.stok}</td>
+                            <td>${product.harga}</td>
+                            <td>${product.deskripsi || ''}</td>
+                            <td>
+                                <button class="btn-edit" onclick="editProduct(this)">Edit</button>
+                                <button class="btn-delete" onclick="deleteProduct(${product.id})">Hapus</button>
+                            </td>
+                        </tr>`;
+                    tableBody.innerHTML += row;
+                });
+            } catch (error) {
+                console.error('Error loading products:', error);
+            }
+        }
+        
+        productForm.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const productData = {
+                nama_produk: document.getElementById('nama_produk').value,
+                deskripsi: document.getElementById('deskripsi').value,
+                stok: parseInt(document.getElementById('stok').value),
+                harga: parseFloat(document.getElementById('harga').value)
+            };
+            const productId = productIdField.value;
+            let url = 'http://localhost:3000/api/products';
+            let method = 'POST';
+            if (productId) {
+                url += `/${productId}`;
+                method = 'PUT';
+            }
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + token
+                    },
+                    body: JSON.stringify(productData)
+                });
+                const data = await response.json();
+                productMessage.textContent = data.message;
+                if (response.ok) {
+                    productMessage.style.color = 'green';
+                    clearForm();
+                    loadProducts();
+                } else {
+                    productMessage.style.color = 'red';
+                }
+            } catch (error) {
+                productMessage.style.color = 'red';
+                productMessage.textContent = 'Error: ' + error.message;
+            }
+        });
+        
+        async function deleteProduct(id) {
+            if (!confirm('Apakah Anda yakin ingin menghapus produk ini?')) return;
+            try {
+                const response = await fetch(`http://localhost:3000/api/products/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const data = await response.json();
+                alert(data.message);
+                if (response.ok) loadProducts();
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+        
+        function editProduct(button) {
+            const row = button.closest('tr');
+            const cells = row.cells;
+            productIdField.value = row.dataset.id;
+            document.getElementById('nama_produk').value = cells[0].textContent;
+            document.getElementById('stok').value = cells[1].textContent;
+            document.getElementById('harga').value = cells[2].textContent;
+            document.getElementById('deskripsi').value = cells[3].textContent;
+            saveButton.textContent = 'Update Produk';
+            window.scrollTo(0, 0);
+        }
+        
+        function clearForm() {
+            productForm.reset();
+            productIdField.value = '';
+            saveButton.textContent = 'Simpan Produk';
+            productMessage.textContent = '';
+        }
+        document.getElementById('clearButton').addEventListener('click', clearForm);
+
+        // ===================================
+        // === BAGIAN BARU: JAVASCRIPT UBAH PASSWORD
+        // ===================================
+        document.getElementById('changePasswordForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const passwordLama = document.getElementById('passwordLama').value;
+            const passwordBaru = document.getElementById('passwordBaru').value;
+            const passwordMessageEl = document.getElementById('passwordMessage');
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/profile/change-password', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + token // Butuh token untuk tahu siapa kita
+                    },
+                    body: JSON.stringify({ passwordLama: passwordLama, passwordBaru: passwordBaru })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    passwordMessageEl.style.color = 'green';
+                    passwordMessageEl.textContent = data.message;
+                    document.getElementById('changePasswordForm').reset(); // Kosongkan form
+                } else {
+                    passwordMessageEl.style.color = 'red';
+                    passwordMessageEl.textContent = data.message;
+                }
+            } catch (error) {
+                passwordMessageEl.style.color = 'red';
+                passwordMessageEl.textContent = 'Terjadi kesalahan jaringan.';
+            }
+        });
+        // ===================================
+        // === AKHIR BAGIAN BARU
+        // ===================================
+    </script>
+</body>
+</html>
